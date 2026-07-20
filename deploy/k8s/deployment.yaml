@@ -1,0 +1,78 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: curupira-agent
+  namespace: curupira
+  labels:
+    app: curupira-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: curupira-agent
+  template:
+    metadata:
+      labels:
+        app: curupira-agent
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        runAsGroup: 1001
+        fsGroup: 1001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agent
+          image: ghcr.io/lucaswilliameufrasio/curupira-agent@sha256:<digest>
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          env:
+            - name: MAIN_PLATFORM_URL
+              value: "https://curupira.example.com"
+            - name: AGENT_TOKEN_FILE
+              value: "/etc/agent-token/token"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: agent-token
+              mountPath: /etc/agent-token
+              readOnly: true
+          startupProbe:
+            exec:
+              command: ["/app/bin/startup"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 6
+          livenessProbe:
+            exec:
+              command: ["/app/bin/liveness"]
+            initialDelaySeconds: 10
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            exec:
+              command: ["/app/bin/readiness"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 32Mi
+        - name: agent-token
+          secret:
+            secretName: curupira-agent-token

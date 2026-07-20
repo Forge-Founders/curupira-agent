@@ -1,0 +1,49 @@
+{
+  "family": "curupira-agent",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/curupira-agent-task",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/curupira-agent-execution",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512",
+  "containerDefinitions": [
+    {
+      "name": "agent",
+      "image": "ghcr.io/lucaswilliameufrasio/curupira-agent@sha256:<digest>",
+      "user": "1001:1001",
+      "readonlyRootFilesystem": true,
+      "linuxParameters": {
+        "capabilities": {
+          "drop": ["ALL"]
+        }
+      },
+      "environment": [
+        {
+          "name": "MAIN_PLATFORM_URL",
+          "value": "https://curupira.example.com"
+        }
+      ],
+      "secrets": [
+        {
+          "name": "AGENT_TOKEN",
+          "valueFrom": "arn:aws:ssm:REGION:ACCOUNT_ID:parameter/curupira/agent-token"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/curupira-agent",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "agent"
+        }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "/app/bin/healthcheck"],
+        "interval": 30,
+        "timeout": 5,
+        "startPeriod": 10,
+        "retries": 3
+      }
+    }
+  ]
+}
